@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+.pytest_cache/
+
+# Base de datos local de desarrollo (SQLite)
+*.db
+
+# Secretos y configuración local
+.env
+
+# Sistema operativo / editor
+.DS_Store
+Thumbs.db
+.vscode/

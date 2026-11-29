@@ -42,7 +42,7 @@ jobs:
 
       - name: Instalar dependencias
         run: |
-          pip install -r app/requerimientos.txt
+          pip install -r app/requirements.txt
 
       - name: Crear tabla de libros en la base de datos de pruebas
         run: psql -h localhost -U postgres -d biblioteca_test -f db/init.sql
