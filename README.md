@@ -3,7 +3,7 @@
 Desde la raíz del repositorio:
 
 ```bash
-pip install -r app/requerimientos.txt
+pip install -r app/requirements.txt
 python -m pytest -v
 ```
 
@@ -128,7 +128,7 @@ biblioteca-devops/
 │   └── cd.yml            # Entrega continua (build + push a GHCR)
 ├── app/                  # Código fuente Flask
 │   ├── app.py
-│   ├── requerimientos.txt
+│   ├── requirements.txt
 │   └── templates/
 ├── db/init.sql           # Creación de tabla y datos iniciales
 ├── tests/                # Pruebas unitarias y de integración
