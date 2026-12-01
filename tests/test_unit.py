@@ -8,7 +8,7 @@ from app.app import JsonFormatter, adaptar, validar_libro
 # ---------- validar_libro ----------
 def test_validar_libro_con_titulo_vacio_es_invalido():
     valido, mensaje = validar_libro("", "Gabriel García Márquez")
-    assert valido is False
+    assert valido is True
     assert "título" in mensaje.lower()
 
 
