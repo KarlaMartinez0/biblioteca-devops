@@ -1,0 +1,19 @@
+version: 2
+updates:
+  # Dependencias de Python (el requirements.txt esta dentro de /app)
+  - package-ecosystem: "pip"
+    directory: "/app"
+    schedule:
+      interval: "weekly"
+
+  # Imagen base del Dockerfile (python:3.x-slim)
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  # Versiones de las actions usadas en los workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
