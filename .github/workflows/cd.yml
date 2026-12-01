@@ -56,9 +56,16 @@ jobs:
       - name: Ejecutar pruebas
         run: python -m pytest -v
 
+  security:
+    name: Controles de seguridad (DevSecOps)
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   build-and-push:
     name: Construir y publicar imagen Docker
-    needs: test
+    needs: [test, security]
     runs-on: ubuntu-latest
 
     permissions:

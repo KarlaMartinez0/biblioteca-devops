@@ -1,0 +1,65 @@
+name: Seguridad - DevSecOps
+
+# Se ejecuta de dos formas:
+#  1) Directamente en cada pull request hacia main (para poder bloquear el merge).
+#  2) Llamado desde cd.yml (workflow_call) antes de construir y publicar la imagen.
+on:
+  pull_request:
+    branches: [ main ]
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  secrets-scan:
+    name: Gitleaks (secretos)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar codigo con todo el historial
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # Gitleaks revisa los commits, no solo los archivos actuales
+
+      - name: Buscar secretos expuestos con Gitleaks
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependency-scan:
+    name: Trivy (dependencias)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Escanear dependencias con Trivy
+        # Fijada por SHA (v0.35.0): los tags de trivy-action fueron comprometidos en marzo de 2026.
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          skip-dirs: app/venv,venv
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+
+  image-scan:
+    name: Trivy (imagen Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Construir imagen solo para escanearla (no se publica)
+        run: docker build -t biblioteca-scan:${{ github.sha }} .
+
+      - name: Escanear la imagen con Trivy
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: biblioteca-scan:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
