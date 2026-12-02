@@ -14,9 +14,23 @@ import psycopg2
 import psycopg2.extras
 from flask import Flask, abort, g, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
+from prometheus_client import Counter, Histogram, generate_latest
 
 app = Flask(__name__)
 
+# =====================================================================
+# MÉTRICAS PROMETHEUS
+# =====================================================================
+
+REQUEST_COUNT = Counter(
+    "biblioteca_requests_total",
+    "Total de solicitudes recibidas"
+)
+
+REQUEST_TIME = Histogram(
+    "biblioteca_request_duration_seconds",
+    "Tiempo de respuesta de las solicitudes"
+)
 
 # =====================================================================
 # 1. LOGS ESTRUCTURADOS (un JSON por línea, salida estándar)
@@ -69,6 +83,8 @@ def marcar_inicio_de_solicitud():
 def registrar_solicitud(respuesta):
     """Registra cada solicitud: método, ruta, código de respuesta y duración."""
     duracion_ms = round((time.perf_counter() - g.get("inicio", time.perf_counter())) * 1000, 2)
+    REQUEST_COUNT.inc()
+    REQUEST_TIME.observe(duracion_ms / 1000)
     if respuesta.status_code >= 500:
         nivel = logging.ERROR
     elif respuesta.status_code >= 400:
@@ -296,6 +312,11 @@ def disponibles():
     libros = consultar("SELECT * FROM libros WHERE copias > 0 ORDER BY id;")
     return render_template("index.html", libros=libros, filtro_disponibles=True)
 
+@app.route("/metrics")
+def metrics():
+    return generate_latest(), 200, {
+        "Content-Type": "text/plain; charset=utf-8"
+    }
 
 # =====================================================================
 # 5. ARRANQUE Y CIERRE DEL SERVICIO
@@ -305,7 +326,7 @@ def al_recibir_senal(signum, frame):
     logger.info("Señal %s recibida: cerrando el servicio", signal.Signals(signum).name)
     sys.exit(0)
 
-
+        
 if __name__ == "__main__":
     puerto = int(os.environ.get("PORT", 5000))
     # El modo debug de Flask permite ejecutar código desde el navegador: solo se activa si se pide.
