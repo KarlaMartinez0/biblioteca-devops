@@ -1,139 +1,72 @@
-﻿## 🧪 Ejecutar las pruebas localmente
+﻿# Biblioteca DevOps
 
-Desde la raíz del repositorio:
+Aplicación web de gestión de biblioteca desarrollada con **Flask** y **PostgreSQL**, orquestada mediante **Docker Compose** e integrada con observabilidad (**logs estructurados en JSON**, **Prometheus** y **Grafana**), pruebas automatizadas e integración/entrega continua (CI/CD).
 
-```bash
-pip install -r app/requirements.txt
-python -m pytest -v
-```
+## Arquitectura del Sistema
 
-> Si no hay un PostgreSQL accesible, la aplicación usa automáticamente una base SQLite en memoria como respaldo, por lo que las pruebas se pueden ejecutar sin configurar nada más.
->
-> Para correrlas contra PostgreSQL real (como en GitHub Actions), definir antes las variables `DB_HOST`, `DB_NAME`, `DB_USER` y `DB_PASSWORD`, y crear la tabla con `db/init.sql`.
+El entorno se compone de los siguientes servicios conectados en red dentro de Docker Compose:
 
-### Categorías de pruebas
+- **Aplicación web (`app_biblioteca` / `web`):** Servicio en Python (Flask) para gestionar libros (crear, consultar, buscar por autor, editar, eliminar y filtrar disponibles), exponer métricas en `/metrics` y emitir logs estructurados en formato JSON por salida estándar (`stdout`).
+- **Base de datos (`postgres_biblioteca` / `db`):** Instancia de PostgreSQL con persistencia en volumen (`biblioteca-devops_pgdata`) y verificación de salud (`healthcheck`).
+- **Recolector de métricas (`prometheus_biblioteca` / `prometheus`):** Raspa periódicamente `/metrics` del servicio web (`job="biblioteca"`, `instance="web:5000"`) para almacenar series temporales.
+- **Visualización (`grafana_biblioteca` / `grafana`):** Conectado a Prometheus para consultar y graficar métricas de tráfico y comportamiento del sistema en tiempo real.
 
-| Categoría | Archivo | Qué verifica |
-| --- | --- | --- |
-| **Unitarias** | `tests/test_unit.py` | La función `validar_libro` de forma aislada: título vacío, autor vacío y datos completos. |
-| **Integración** | `tests/test_integration.py` | Que las rutas de la aplicación respondan correctamente: página principal, formulario de nuevo libro, búsqueda por autor y filtro de disponibles. |
+## Requisitos Previos
 
-Al ejecutar toda la suite después de cada cambio, estas pruebas también actúan como **pruebas de regresión**: si una modificación rompe algo que antes funcionaba, alguna prueba fallará.
+- Docker y Docker Compose instalados y en ejecución.
+- Git (para clonar el repositorio y gestionar cambios).
 
----
+## Ejecución Rápida con Docker Compose
 
-## ⚙️ Workflows de GitHub Actions
+1. Clona el repositorio y entra en la carpeta del proyecto:
+   git clone https://github.com/KarlaMartinez0/biblioteca-devops.git
+   cd biblioteca-devops
 
-| Workflow | Archivo | Se activa con | Qué hace |
-| --- | --- | --- | --- |
-| **CI** | `.github/workflows/ci.yml` | Pull request hacia `main` y push a `main` | Instala dependencias, levanta un PostgreSQL de prueba, crea la tabla y ejecuta `pytest`. Si una prueba falla, el workflow queda en rojo. |
-| **CD** | `.github/workflows/cd.yml` | Push a `main` (incluye el merge de un PR) | Job `test`: vuelve a correr las pruebas. Job `build-and-push`: **solo si `test` pasó**, construye la imagen con el `Dockerfile` y la publica en GHCR. |
+2. Levanta todos los servicios:
+   docker compose up -d --build
 
-La imagen **no se publica** si las pruebas fallan, porque el job `build-and-push` depende del job `test` (`needs: test`).
+3. Verifica el estado de los contenedores:
+   docker compose ps
 
-### Flujo completo
+### Puertos y Accesos Locales
 
-```
-Código → commit/push → Pull request → CI (pruebas) → merge a main → CD (pruebas + build) → imagen en GHCR → docker pull / run
-```
+- **Aplicación Web (Biblioteca):** `http://localhost:8080`
+- **Endpoint de Métricas (Flask):** `http://localhost:8080/metrics`
+- **Prometheus:** `http://localhost:9090`
+- **Grafana:** `http://localhost:3000`
 
-* **Automatizado:** ejecución de pruebas, construcción de la imagen, publicación y etiquetado.
-* **Manual:** escribir el código, abrir y aprobar el pull request, y ejecutar la imagen descargada.
+## Observabilidad (Logs JSON, Prometheus y Grafana)
 
----
+### 1. Logs Estructurados en JSON
+La aplicación emite logs en formato JSON con campos clave como `timestamp`, `level`, `logger`, `message`, `method`, `path`, `status`, `duration_ms` y `remote_addr`.
 
-## 🐳 Imagen publicada en GHCR
+Para inspeccionar los logs en tiempo real:
+docker compose logs --tail=30 web
 
-```
-ghcr.io/karlamartinez0/biblioteca-devops
-```
+### 2. Prometheus
+- Abre `http://localhost:9090` y dirígete a **Status -> Target health**.
+- Verifica que el job `biblioteca` (`http://web:5000/metrics`) aparezca en estado **UP**.
 
-Etiquetas disponibles:
+### 3. Grafana
+- Ingresa a `http://localhost:3000` (credenciales por defecto: `admin` / `admin`).
+- Configura el *data source* de Prometheus apuntando a `http://prometheus:9090`.
+- En el dashboard **Biblioteca DevOps - Observabilidad**, consulta métricas como `biblioteca_requests_total` para visualizar el volumen de solicitudes en tiempo real.
 
-* `latest`: última versión publicada desde `main`.
-* `sha-<commit>`: etiqueta asociada al commit que generó la imagen (por ejemplo `sha-1a2b3c4`).
+## Pruebas Automatizadas
 
-Ver todas las versiones en la pestaña **Packages** del repositorio.
+Para ejecutar la suite de pruebas del proyecto:
+pytest
 
-### Descargar la imagen
+## Evidencias
 
-```bash
-docker pull ghcr.io/karlamartinez0/biblioteca-devops:latest
-```
+### Interfaz de la aplicación
+![Interfaz web de Gestión de Biblioteca](evidencias/app-biblioteca.png)
 
-### Ejecutar la aplicación a partir de la imagen descargada
+### Logs estructurados en JSON
+![Logs JSON en PowerShell con creación de libro y peticiones HTTP](evidencias/logs-json-libro.png)
 
-La aplicación necesita una base PostgreSQL. La forma más simple es levantar solo el servicio `db` del `docker-compose.yml` y conectar el contenedor a su misma red.
+### Target de Prometheus en estado UP
+![Prometheus mostrando el job biblioteca en UP](evidencias/prometheus-up.png)
 
-1. Clonar el repositorio (necesario solo para obtener `docker-compose.yml` y `db/init.sql`):
-
-```bash
-git clone https://github.com/KarlaMartinez0/biblioteca-devops.git
-cd biblioteca-devops
-```
-
-2. Levantar únicamente la base de datos:
-
-```bash
-docker compose up -d db
-```
-
-3. Ejecutar la imagen descargada conectada a esa red:
-
-```bash
-docker run -d --name biblioteca-ghcr \
-  --network biblioteca-devops_red_biblioteca \
-  -p 8080:5000 \
-  -e DB_HOST=db \
-  -e DB_NAME=biblioteca_db \
-  -e DB_USER=postgres \
-  -e DB_PASSWORD=postgres_password \
-  -e PORT=5000 \
-  ghcr.io/karlamartinez0/biblioteca-devops:latest
-```
-
-4. Abrir **http://localhost:8080**.
-
-5. Para limpiar:
-
-```bash
-docker rm -f biblioteca-ghcr
-docker compose down
-```
-
-> **Nota:** el nombre de la red (`biblioteca-devops_red_biblioteca`) se forma con el nombre de la carpeta del proyecto. Si se clonó en una carpeta con otro nombre, verificarlo con `docker network ls`.
-
-### Parámetros del contenedor
-
-| Parámetro | Valor | Descripción |
-| --- | --- | --- |
-| Puerto interno | `5000` | Puerto en el que escucha Flask dentro del contenedor |
-| Puerto publicado | `8080` | Puerto del equipo anfitrión (`-p 8080:5000`) |
-| `DB_HOST` | `db` | Nombre del servicio de PostgreSQL en la red de Docker |
-| `DB_NAME` | `biblioteca_db` | Nombre de la base de datos |
-| `DB_USER` | `postgres` | Usuario de la base de datos |
-| `DB_PASSWORD` | `postgres_password` | Contraseña de la base de datos |
-| `PORT` | `5000` | Puerto de la aplicación |
-
-> Si la imagen es privada, autenticarse antes con `docker login ghcr.io` usando un Personal Access Token con permiso `read:packages`.
-
----
-
-## 📂 Estructura del proyecto
-
-```
-biblioteca-devops/
-├── .github/workflows/
-│   ├── ci.yml            # Integración continua (pruebas)
-│   └── cd.yml            # Entrega continua (build + push a GHCR)
-├── app/                  # Código fuente Flask
-│   ├── app.py
-│   ├── requirements.txt
-│   └── templates/
-├── db/init.sql           # Creación de tabla y datos iniciales
-├── tests/                # Pruebas unitarias y de integración
-├── .dockerignore
-├── docker-compose.yml    # Orquestación local (web + db)
-├── Dockerfile            # Construcción de la imagen
-└── README.md
-```
+### Dashboard de Grafana
+![Dashboard Biblioteca DevOps - Observabilidad graficando biblioteca_requests_total](evidencias/grafana-dashboard.png)

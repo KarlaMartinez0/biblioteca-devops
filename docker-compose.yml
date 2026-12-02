@@ -32,6 +32,28 @@ services:
     networks:
       - red_biblioteca
 
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus_biblioteca
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+    networks:
+      - red_biblioteca
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana_biblioteca
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - red_biblioteca
+
 networks:
   red_biblioteca:
     driver: bridge
