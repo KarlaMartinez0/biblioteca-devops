@@ -30,7 +30,7 @@ El entorno se compone de los siguientes servicios conectados en red dentro de Do
 
 ### Puertos y Accesos Locales
 
-- **Aplicación Web (Biblioteca):** `http://localhost:8080`
+- **Aplicación Web (Biblioteca):** `http://localhost:8081`
 - **Endpoint de Métricas (Flask):** `http://localhost:8080/metrics`
 - **Prometheus:** `http://localhost:9090`
 - **Grafana:** `http://localhost:3000`
